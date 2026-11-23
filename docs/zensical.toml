@@ -26,7 +26,8 @@ nav = [
         {"Direct API" = [
             {"Chat & General Inference" = "tutorials/chat-inference.md"},
             {"Embeddings" = "tutorials/embeddings.md"},
-            {"Tool Calling" = "tutorials/tool_calling.md"}
+            {"Tool Calling" = "tutorials/tool_calling.md"},
+            {"Logprobs" = "tutorials/logprobs.md"}}
         ]},
         {"Integrations" = [
             {"VS Code (Continue)" = "tutorials/tulip-vscode.md"},
