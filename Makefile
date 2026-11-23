@@ -38,8 +38,10 @@ smoke-full:
 	pixi run smoke-full
 
 push:
-	@echo ">> Pushing to origin"
-	@git push origin HEAD:main	
+	@echo ">> Pushing to gitlab"
+	@git push origin HEAD:main
+	@echo ">> Pushing to github"
+	@git push github HEAD:master
 
 serve:
 	@echo ">> Serving docs"
