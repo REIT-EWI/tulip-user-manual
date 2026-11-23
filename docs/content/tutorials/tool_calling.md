@@ -9,7 +9,7 @@ TUDELFT_TULIP_MODEL_ALIAS=code
 TUDELFT_TULIP_CAPABILITY=code
 ```
 
----8<-- "./docs/content/tutorials/includes/setup.md:setup-details"
+--8<-- "./docs/content/tutorials/includes/setup.md:setup-details"
 
 !!! info "Endpoint"
     Tool calling is available at `/v1/chat/completions` via the `tools` parameter.
