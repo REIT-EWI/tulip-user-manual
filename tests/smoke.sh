@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Smoke-test chat/code model listings and completions, plus embeddings.
+# Run example scripts for model discovery, chat/code completions, and embeddings.
 # Load configuration from the repository-root .env or environment.
 # Requires: bash, curl, jq, and TUDELFT_TULIP_API_KEY.
 #
@@ -10,7 +10,7 @@
 #
 # Write results to tests/logs/. Exit nonzero if any check fails.
 
-# set -euo pipefail
+set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
@@ -23,7 +23,7 @@ fi
 : "${TUDELFT_TULIP_API_KEY:?Set TUDELFT_TULIP_API_KEY in .env or environment}"
 
 export TUDELFT_TULIP_BASE_URL="${TUDELFT_TULIP_BASE_URL:-https://api.tulip.tudelft.nl}"
-API_ROOT="${TUDELFT_TULIP_BASE_URL%/}"
+export TUDELFT_TULIP_API_KEY
 
 chat_alias="${TUDELFT_TULIP_CHAT_ALIAS:-chat}"
 code_alias="${TUDELFT_TULIP_CODE_ALIAS:-code}"
@@ -66,69 +66,48 @@ check_models_list() {
   jq -e '.data | type == "array" and length > 0 and all(.[]; .id? != null)' >/dev/null
 }
 
-check_embedding_vector() {
-  jq -e '.data[0].embedding | type == "array" and length > 0' >/dev/null
+# The embedding example prints a summary rather than the raw API response.
+check_embedding_summary() {
+  jq -e '.n == 1 and (.dim | type == "number" and . > 0)' >/dev/null
 }
 
-run_models() {
-  local capability="$1"
-
-  curl -s --fail --show-error "${API_ROOT}/${capability}/v1/models" \
-    -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
-    -H "Accept: application/json" \
-    -H "Content-Type: application/json"
+# Run unchanged copies so examples cannot reload the real .env and override
+# the model selected for each check. Credentials stay in the environment.
+EXAMPLE_DIR="$(mktemp -d)"
+cleanup() {
+  rm -f "${EXAMPLE_DIR}/examples/curl-check-models.sh" \
+    "${EXAMPLE_DIR}/examples/curl-chat-completions.sh" \
+    "${EXAMPLE_DIR}/examples/curl-embedding.sh"
+  rmdir "${EXAMPLE_DIR}/examples" "${EXAMPLE_DIR}"
 }
+trap cleanup EXIT
+mkdir "${EXAMPLE_DIR}/examples"
+for script in curl-check-models.sh curl-chat-completions.sh curl-embedding.sh; do
+  cp "${REPO_ROOT}/examples/${script}" "${EXAMPLE_DIR}/examples/${script}"
+done
 
-run_embeddings() {
-  local capability="$1"
+run_example() {
+  local script="$1"
   local alias="$2"
-
-  curl -s --fail --show-error "${API_ROOT}/${capability}/v1/embeddings" \
-    -H "Content-Type: application/json" \
-    -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
-    -H "Accept: application/json" \
-    -d '{
-      "model": "'"${alias}"'",
-      "input": ["Hello from tulip", "this rocks!"],
-      "encoding_format": "float"
-    }'
-}
-
-run_chat_completion() {
-  local capability="$1"
-  local alias="$2"
-
-  curl -s --fail --show-error "${API_ROOT}/${capability}/v1/chat/completions" \
-    -H "Content-Type: application/json" \
-    -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
-    -H "Accept: application/json" \
-    -d '{
-      "model": "'"${alias}"'",
-      "max_tokens": 32,
-      "temperature": 0,
-      "messages": [
-        { "role": "system", "content": "You are a helpful coding assistant for TU Delft." },
-        { "role": "user", "content": "Write a tiny Python function that prints the TU Delft logo in ASCII." }
-      ]
-    }'
+  TUDELFT_TULIP_MODEL_ALIAS="${alias}" bash -o pipefail "${EXAMPLE_DIR}/${script}"
 }
 
 run_and_check() {
   local title="$1"
   local checker="$2"
   local reference_script="$3"
-  shift 3
+  local alias="$4"
   local output_file
 
   output_file="$(mktemp)"
   printf '%-40s' "${title} ..."
   printf '\n== %s ==\n' "${title}" >> "${LOG_FILE}"
-  printf 'reference_example: %s\n' "${reference_script}" >> "${LOG_FILE}"
+  printf 'example_script: %s\n' "${reference_script}" >> "${LOG_FILE}"
 
-  if ! "$@" >"${output_file}" 2>>"${LOG_FILE}"; then
+  if ! run_example "${reference_script}" "${alias}" >"${output_file}" 2>>"${LOG_FILE}"; then
     cat "${output_file}" >> "${LOG_FILE}"
     rm -f "${output_file}"
-    echo "FAIL"
+    echo "FAIL" | tee -a "${LOG_FILE}"
     return 1
   fi
 
@@ -136,12 +115,12 @@ run_and_check() {
 
   if ! "${checker}" < "${output_file}"; then
     rm -f "${output_file}"
-    echo "FAIL"
+    echo "FAIL" | tee -a "${LOG_FILE}"
     return 1
   fi
 
   rm -f "${output_file}"
-  echo "PASS"
+  echo "PASS" | tee -a "${LOG_FILE}"
 }
 
 FAILED_TOTAL=0
@@ -151,12 +130,10 @@ for ((run = 1; run <= LOOP_COUNT; run++)); do
   [[ "${LOOP_COUNT}" -gt 1 ]] && echo "--- Run ${run}/${LOOP_COUNT} ---"
   printf '\n--- Run %s/%s ---\n' "${run}" "${LOOP_COUNT}" >> "${LOG_FILE}"
 
-  if ! run_and_check "Chat models"      check_models_list      "examples/curl-check-models.sh"     run_models chat; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_check "Chat completion"  check_chat_content     "examples/curl-chat-completions.sh"  run_chat_completion chat  "${chat_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_check "Code models"      check_models_list      "examples/curl-check-models.sh"     run_models code; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_check "Code completion"  check_chat_content     "examples/curl-chat-completions.sh"  run_chat_completion code  "${code_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_check "Embed models"     check_models_list      "examples/curl-check-models.sh"     run_models embed; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_check "Embeddings"       check_embedding_vector "examples/curl-embedding.sh"         run_embeddings embed "${embed_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_check "Models"      check_models_list      "examples/curl-check-models.sh"     "${chat_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_check "Chat completion"  check_chat_content     "examples/curl-chat-completions.sh"  "${chat_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_check "Code completion"  check_chat_content     "examples/curl-chat-completions.sh"  "${code_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_check "Embeddings"       check_embedding_summary "examples/curl-embedding.sh"         "${embed_alias}"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
 
   if [[ "${FAILED_RUN}" -gt 0 ]]; then
     echo "Run ${run}/${LOOP_COUNT}: ${FAILED_RUN} failed test(s)."

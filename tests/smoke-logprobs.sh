@@ -84,7 +84,6 @@ check_response() {
   ' >/dev/null
 }
 
-# Keep the examples unchanged while supplying each capability its own .env.
 TMP_REPO_ROOT="$(mktemp -d)" || exit 1
 TMP_EXAMPLES_DIR="${TMP_REPO_ROOT}/examples"
 cleanup() {
@@ -95,24 +94,21 @@ mkdir -p "$TMP_EXAMPLES_DIR" || exit 1
 cp "${REPO_ROOT}/examples/"curl-logprobs*.sh "$TMP_EXAMPLES_DIR/" || exit 1
 
 run_example() {
-  local capability="$1" alias="$2" reference_script="$3"
-  # Shell-quote values so sourcing the temporary file preserves them literally.
-  {
-    printf 'TUDELFT_TULIP_API_KEY=%q\n' "$TUDELFT_TULIP_API_KEY"
-    printf 'TUDELFT_TULIP_BASE_URL=%q\n' "$API_ROOT"
-    printf 'TUDELFT_TULIP_CAPABILITY=%q\n' "$capability"
-    printf 'TUDELFT_TULIP_MODEL_ALIAS=%q\n' "$alias"
-  } > "${TMP_REPO_ROOT}/.env" || return 1
-  bash "${TMP_REPO_ROOT}/${reference_script}"
+  local alias="$1" reference_script="$2"
+  # Isolated copies have no .env to override these per-model settings.
+  TUDELFT_TULIP_API_KEY="$TUDELFT_TULIP_API_KEY" \
+    TUDELFT_TULIP_BASE_URL="$API_ROOT" \
+    TUDELFT_TULIP_MODEL_ALIAS="$alias" \
+    bash "${TMP_REPO_ROOT}/${reference_script}"
 }
 
 run_check() {
-  local capability="$1" alias="$2" kind="$3" reference_script="$4"
+  local alias="$1" kind="$2" reference_script="$3"
   local response result
-  printf '%-44s' "${capability} ${kind} ..."
-  printf '\n== %s %s ==\nreference_example: %s\n' \
-    "$capability" "$kind" "$reference_script" >> "$LOG_FILE"
-  if ! response="$(run_example "$capability" "$alias" "$reference_script" 2>>"$LOG_FILE")"; then
+  printf '%-44s' "${alias}: ${kind} ..."
+  printf '\n== %s: %s ==\nreference_example: %s\n' \
+    "$alias" "$kind" "$reference_script" >> "$LOG_FILE"
+  if ! response="$(run_example "$alias" "$reference_script" 2>>"$LOG_FILE")"; then
     printf '%s\nFAIL: request failed\n' "$response" >> "$LOG_FILE"
     echo FAIL
     return 1
@@ -143,13 +139,11 @@ FAILED_TOTAL=0
 for ((run = 1; run <= LOOP_COUNT; run++)); do
   echo "--- Run ${run}/${LOOP_COUNT} ---"
   printf '\n--- Run %s/%s ---\n' "$run" "$LOOP_COUNT" >> "$LOG_FILE"
-  for capability in chat code; do
-    alias="$chat_alias"
-    [[ "$capability" == code ]] && alias="$code_alias"
-    if ! run_check "$capability" "$alias" prompt "examples/curl-logprobs-prompt.sh"; then ((FAILED_TOTAL+=1)); fi
-    if ! run_check "$capability" "$alias" prompt-batch "examples/curl-logprobs-prompt-batch.sh"; then ((FAILED_TOTAL+=1)); fi
-    if ! run_check "$capability" "$alias" output "examples/curl-logprobs-output.sh"; then ((FAILED_TOTAL+=1)); fi
-    if ! run_check "$capability" "$alias" output-top "examples/curl-logprobs-output-top.sh"; then ((FAILED_TOTAL+=1)); fi
+  for alias in "$chat_alias" "$code_alias"; do
+    if ! run_check "$alias" prompt "examples/curl-logprobs-prompt.sh"; then ((FAILED_TOTAL+=1)); fi
+    if ! run_check "$alias" prompt-batch "examples/curl-logprobs-prompt-batch.sh"; then ((FAILED_TOTAL+=1)); fi
+    if ! run_check "$alias" output "examples/curl-logprobs-output.sh"; then ((FAILED_TOTAL+=1)); fi
+    if ! run_check "$alias" output-top "examples/curl-logprobs-output-top.sh"; then ((FAILED_TOTAL+=1)); fi
   done
 done
 SUMMARY="Logprobs summary: ${PASSED_TOTAL} PASS, ${WARNED_TOTAL} WARN, ${FAILED_TOTAL} FAIL"
