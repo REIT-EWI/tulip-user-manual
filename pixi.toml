@@ -10,6 +10,7 @@ version = "0.1.0"
 chat = "python examples/python_chat_completions.py"
 smoke = "bash tests/smoke.sh"
 smoke-full = "bash tests/smoke-full.sh"
+smoke-demos = "bash tests/smoke-demos.sh"
 lint = "ruff check --fix examples"
 format = "ruff format examples"
 fix = { depends-on = ["format", "lint"] }
@@ -26,6 +27,7 @@ asyncio = ">=4.0.0, <5"
 openai = { version = ">=2.3.0, <3", extras = ["realtime"] }
 dotenv = ">=0.9.9, <0.10"
 pydantic = "*"
+httpx = { version = ">=0.29.0, <0.30", extras = ["http2"] }
 
 [dependencies]
 python = ">=3.14.0,<3.15"
