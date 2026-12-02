@@ -6,12 +6,7 @@
 TUDELFT_TULIP_BASE_URL=https://api.tulip.tudelft.nl
 TUDELFT_TULIP_API_KEY=YOUR_SRAM_APPLICATION_TOKEN
 TUDELFT_TULIP_MODEL_ALIAS=embed
-TUDELFT_TULIP_CAPABILITY=embed
 ```
-
-The `embed` capability selects the embedding endpoint, and the `embed` model alias
-selects its deployed model. See [Model Alias Mapping](../getting-started/model-mapping.md)
-for the current embedding model behind that alias.
 
 --8<-- "./docs/content/tutorials/includes/setup.md:setup-details"
 
@@ -20,6 +15,8 @@ for the current embedding model behind that alias.
     *For more,* see [OpenAI Embeddings API](https://developers.openai.com/api/reference/resources/embeddings/methods/create).
 
 ## Single-input examples
+
+<!-- markdownlint-disable MD046 -->
 
 === "Bash"
     ```bash title="curl-embedding.sh" linenums="1"
@@ -32,6 +29,12 @@ for the current embedding model behind that alias.
 
 === "Python"
     **SDK:** OpenAI Python client (`OpenAI`)
+
+    !!! warning "Python embeddings require HTTP/2"
+        The current TULIP gateway returns HTTP 500 for embedding requests over
+        HTTP/1.1. Use `http_client=httpx.Client(http2=True)` with the OpenAI client,
+        as shown below. This requires `httpx[http2]`, already included in Pixi.
+
     ```python title="python_embedding.py" linenums="1"
     --8<-- "./examples/python_embedding.py"
     ```
@@ -39,6 +42,8 @@ for the current embedding model behind that alias.
     ```bash
     pixi run python examples/python_embedding.py
     ```
+
+<!-- markdownlint-enable MD046 -->
 
 !!! success "Success looks like"
     - A single input string returns an embedding vector.
