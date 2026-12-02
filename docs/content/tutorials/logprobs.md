@@ -8,7 +8,6 @@ TULIP supports retrieving log probabilities for both input (prompt) tokens and g
 TUDELFT_TULIP_BASE_URL=https://api.tulip.tudelft.nl
 TUDELFT_TULIP_API_KEY=YOUR_SRAM_APPLICATION_TOKEN
 TUDELFT_TULIP_MODEL_ALIAS=chat
-TUDELFT_TULIP_CAPABILITY=chat
 ```
 
 --8<-- "./docs/content/tutorials/includes/setup.md:setup-details"

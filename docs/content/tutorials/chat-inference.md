@@ -6,7 +6,6 @@
 TUDELFT_TULIP_BASE_URL=https://api.tulip.tudelft.nl
 TUDELFT_TULIP_API_KEY=YOUR_SRAM_APPLICATION_TOKEN
 TUDELFT_TULIP_MODEL_ALIAS=chat
-TUDELFT_TULIP_CAPABILITY=chat
 ```
 
 --8<-- "./docs/content/tutorials/includes/setup.md:setup-details"
@@ -97,14 +96,12 @@ pixi run python examples/python_responses_async.py
     - Script finishes normally and prints text output.
     - No async transport or timeout errors for a basic request.
 
-### Streaming chat
+### Streaming responses
 
-**Endpoint pattern:** Chat completions with `stream=True`
+**Endpoint pattern:** `/v1/responses` with `stream=True`
 
-!!! warning
-    Some deployments may not expose OpenAI Responses streaming events yet.
-    This example uses chat-completions streaming for maximum compatibility.
-    *For more,* see[OpenAI Streaming Responses guide](https://developers.openai.com/api/docs/guides/streaming-responses).
+The example prints text as `response.output_text.delta` events arrive.
+For more, see the [OpenAI Streaming Responses guide](https://developers.openai.com/api/docs/guides/streaming-responses).
 
 ```python title="python_responses_stream.py" linenums="1"
 --8<-- "./examples/python_responses_stream.py"
