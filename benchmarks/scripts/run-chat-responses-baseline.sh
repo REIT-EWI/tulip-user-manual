@@ -6,7 +6,6 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/benchmark-config.sh"
 load_benchmark_config "${SCRIPT_DIR}" "${1:-}"
 
-: "${CAPABILITY:=chat}"
 : "${MODEL_ALIAS:=chat}"
 : "${RUN_DATE:=$(date +%F)}"
 : "${LIMIT_MODE:=prod-limits}"
@@ -29,7 +28,7 @@ for conc in ${CONCURRENCY_LEVELS}; do
   pixi run aiperf profile \
     --model ${MODEL_ALIAS} \
     --tokenizer "${TOKENIZER}" \
-    --url "${TUDELFT_TULIP_BASE_URL}/${CAPABILITY}" \
+    --url "${TUDELFT_TULIP_BASE_URL}" \
     --api-key "${TUDELFT_TULIP_API_KEY}" \
     --streaming \
     --endpoint-type template \
