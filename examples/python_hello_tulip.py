@@ -12,7 +12,7 @@ if not TUDELFT_TULIP_API_KEY:
     raise RuntimeError("Set TUDELFT_TULIP_API_KEY in .env or the environment.")
 
 client = OpenAI(
-    base_url="https://api.tulip.tudelft.nl/chat/v1/", api_key=TUDELFT_TULIP_API_KEY
+    base_url="https://api.tulip.tudelft.nl/v1/", api_key=TUDELFT_TULIP_API_KEY
 )
 
 response = client.chat.completions.create(

@@ -5,7 +5,7 @@ if [ -f "${SCRIPT_DIR}/../.env" ]; then
   source "${SCRIPT_DIR}/../.env"
 fi
 
-curl -s --fail --show-error "${TUDELFT_TULIP_BASE_URL}/${TUDELFT_TULIP_CAPABILITY}/v1/chat/completions" \
+curl -s --fail --show-error "${TUDELFT_TULIP_BASE_URL}/v1/chat/completions" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
   -d '{

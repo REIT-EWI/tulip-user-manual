@@ -10,10 +10,8 @@ fi
 : "${TUDELFT_TULIP_API_KEY:?Set TUDELFT_TULIP_API_KEY in .env or environment}"
 
 BASE_URL="${TUDELFT_TULIP_BASE_URL:-https://api.tulip.tudelft.nl}"
-CAPABILITY="chat"
 MODEL_ALIAS="chat"
-API_ROOT="${BASE_URL%/}/${CAPABILITY}/v1"
-
+API_ROOT="${BASE_URL%/}/v1"
 
 SYSTEM_PROMPT="You are a careful research assistant and clear communicator. Help analyse transcript excerpts in a cautious, structured way. Distinguish evidence from interpretation, avoid overclaiming, and flag uncertainty."
 

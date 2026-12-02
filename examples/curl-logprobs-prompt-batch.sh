@@ -11,7 +11,7 @@ echo -e "\n\nModel: ${TUDELFT_TULIP_MODEL_ALIAS}" >&2
 echo -e "\tKnown limitation: Batch completions return multiple choices, but nvext.prompt_logprobs contains only the first prompt's log probabilities." >&2
 echo -e "\tWorkaround: Submit prompts individually when computing perplexity." >&2
 
-curl -sS --fail-with-body --connect-timeout 15 --max-time 120 "${TUDELFT_TULIP_BASE_URL}/${TUDELFT_TULIP_CAPABILITY}/v1/completions" \
+curl -sS --fail-with-body --connect-timeout 15 --max-time 120 "${TUDELFT_TULIP_BASE_URL}/v1/completions" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
   -d '{

@@ -4,15 +4,12 @@ from common import (
 )
 from openai import OpenAI
 
-CHAT_CAPABILITY = "chat"
 CHAT_MODEL_ALIAS = "chat"
 
 _base_url = TUDELFT_TULIP_BASE_URL.rstrip("/")
 if _base_url.endswith("/v1"):
     _base_url = _base_url[: -len("/v1")]
-if _base_url.endswith((f"/{CHAT_CAPABILITY}", "/code", "/embed")):
-    _base_url = _base_url.rsplit("/", 1)[0]
-CHAT_BASE_URL = f"{_base_url}/{CHAT_CAPABILITY}/v1"
+CHAT_BASE_URL = f"{_base_url}/v1"
 
 CODEBOOK = """\
 Candidate categories:

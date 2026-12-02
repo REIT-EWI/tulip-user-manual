@@ -9,7 +9,7 @@ fi
 
 # Reproduce the current multi-input limitation; HTTP errors exit nonzero.
 curl -sS --fail-with-body \
-  "${TUDELFT_TULIP_BASE_URL}/embed/v1/embeddings" \
+  "${TUDELFT_TULIP_BASE_URL}/v1/embeddings" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
   -d '{

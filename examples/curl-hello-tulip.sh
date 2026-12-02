@@ -7,7 +7,7 @@ fi
 
 : "${TUDELFT_TULIP_API_KEY:?Set TUDELFT_TULIP_API_KEY in .env or environment}"
 
-curl -s --fail --silent --show-error https://api.tulip.tudelft.nl/chat/v1/chat/completions \
+curl -s --fail --silent --show-error https://api.tulip.tudelft.nl/v1/chat/completions \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${TUDELFT_TULIP_API_KEY}" \
   -d '{
