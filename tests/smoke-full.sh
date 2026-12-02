@@ -3,6 +3,7 @@
 # Run the Bash and Python tutorial examples against the configured API.
 # Include single-input and batch embeddings; the known batch HTTP 500 is WARN.
 # Invoke smoke-logprobs.sh once per iteration for detailed logprobs validation.
+# Invoke smoke-demos.sh once per iteration for teaching/research demos.
 # Load configuration from the repository-root .env or environment.
 # Run temporary copies of the examples with chat/code/embed settings.
 # Requires: bash, curl, jq, Python dependencies, and TUDELFT_TULIP_API_KEY.
@@ -13,8 +14,8 @@
 #
 # Write results to tests/logs/. Check example exit status; the logprobs suite
 # also validates response contents and writes its own detailed log.
-# Capture the logprobs suite output and log path in the full-suite log.
-# Exit nonzero if any example or the logprobs suite fails.
+# Capture both nested suites' output and log paths in the full-suite log.
+# Exit nonzero if any example or nested suite fails.
 
 set -euo pipefail
 
@@ -65,35 +66,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-write_example_env() {
-  local capability="$1"
-  local alias="$2"
-
-  cat > "${TMP_REPO_ROOT}/.env" <<EOF
-TUDELFT_TULIP_API_KEY=${TUDELFT_TULIP_API_KEY}
-TUDELFT_TULIP_BASE_URL=${TUDELFT_TULIP_BASE_URL}
-TUDELFT_TULIP_CAPABILITY=${capability}
-TUDELFT_TULIP_MODEL_ALIAS=${alias}
-EOF
-}
-run_example() {
-  local capability="$1"
-  local alias="$2"
-  local runner="$3" # e.g. "bash" or "python"
-  local script_path="$4"
+run_example() (
+  local alias="$1"
+  local runner="$2" # e.g. "bash" or "python"
+  local script_path="$3"
   local relative_script_path
   local temp_script_path
 
-  write_example_env "${capability}" "${alias}"
+  export TUDELFT_TULIP_API_KEY TUDELFT_TULIP_BASE_URL
+  export TUDELFT_TULIP_MODEL_ALIAS="${alias}"
   relative_script_path="${script_path#${EXAMPLES_DIR}/}"
   temp_script_path="${TMP_EXAMPLES_DIR}/${relative_script_path}"
 
   if [[ "$runner" == python ]]; then
     pixi run --manifest-path "${REPO_ROOT}/pixi.toml" python "${temp_script_path}"
   else
-    "$runner" "${temp_script_path}"
+    "$runner" -o pipefail "${temp_script_path}"
   fi
-}
+)
 
 # Match only the observed error from the two batch examples.
 is_known_batch_error() {
@@ -134,17 +124,19 @@ run_and_expect_success() {
   cat "${output_file}" >> "${LOG_FILE}"
 
   if [[ "$status" -eq 0 ]]; then
-    echo "PASS"
+    echo "PASS" | tee -a "${LOG_FILE}"
   elif is_known_batch_error "$reference_script" "$status" "$output_file"; then
     echo "WARN: known batch embedding HTTP 500"
     echo "WARN: known batch embedding HTTP 500" >> "$LOG_FILE"
     ((WARNED_TOTAL+=1))
     status=0
   else
-    echo "FAIL"
+    echo "FAIL" | tee -a "${LOG_FILE}"
   fi
   if [[ "$reference_script" == "tests/smoke-logprobs.sh" ]]; then
     sed -n 's/^Logprobs summary:/  Logprobs summary:/p' "${output_file}"
+  elif [[ "$reference_script" == "tests/smoke-demos.sh" ]]; then
+    sed -n 's/^Demos summary:/  Demos summary:/p' "${output_file}"
   fi
   rm -f "${output_file}"
   return "$status"
@@ -158,27 +150,33 @@ for ((run = 1; run <= LOOP_COUNT; run++)); do
   [ "${LOOP_COUNT}" -gt 1 ] && echo "--- Run ${run}/${LOOP_COUNT} ---"
   printf '\n--- Run %s/%s ---\n' "${run}" "${LOOP_COUNT}" >> "${LOG_FILE}"
 
-  if ! run_and_expect_success "Bash hello (chat)"             "examples/curl-hello-tulip.sh"        run_example chat  "${chat_alias}"  bash   "${EXAMPLES_DIR}/curl-hello-tulip.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash models"                   "examples/curl-check-models.sh"       run_example chat  "${chat_alias}"  bash   "${EXAMPLES_DIR}/curl-check-models.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash responses"                "examples/curl-responses-basic.sh"    run_example chat  "${chat_alias}"  bash   "${EXAMPLES_DIR}/curl-responses-basic.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash chat completion (code)"   "examples/curl-chat-completions.sh"   run_example code  "${code_alias}"  bash   "${EXAMPLES_DIR}/curl-chat-completions.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash tool-call emission"       "examples/curl-tool-call-emission.sh" run_example code  "${code_alias}"  bash   "${EXAMPLES_DIR}/curl-tool-call-emission.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash tool-call loop"           "examples/curl-tool-call-loop.sh"     run_example code  "${code_alias}"  bash   "${EXAMPLES_DIR}/curl-tool-call-loop.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash embeddings"               "examples/curl-embedding.sh"          run_example embed "${embed_alias}" bash   "${EXAMPLES_DIR}/curl-embedding.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Bash batch embeddings"               "examples/curl-embedding-batch.sh"          run_example embed "${embed_alias}" bash   "${EXAMPLES_DIR}/curl-embedding-batch.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash hello (chat, fixed)"                   "examples/curl-hello-tulip.sh"        run_example "chat"  bash   "${EXAMPLES_DIR}/curl-hello-tulip.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash models"                                "examples/curl-check-models.sh"       run_example "${chat_alias}"  bash   "${EXAMPLES_DIR}/curl-check-models.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash responses (${chat_alias})"             "examples/curl-responses-basic.sh"    run_example "${chat_alias}"  bash   "${EXAMPLES_DIR}/curl-responses-basic.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash chat completion (${code_alias})"       "examples/curl-chat-completions.sh"   run_example "${code_alias}"  bash   "${EXAMPLES_DIR}/curl-chat-completions.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash tool-call emission (${code_alias})"    "examples/curl-tool-call-emission.sh" run_example "${code_alias}"  bash   "${EXAMPLES_DIR}/curl-tool-call-emission.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash tool-call loop (${code_alias})"        "examples/curl-tool-call-loop.sh"     run_example "${code_alias}"  bash   "${EXAMPLES_DIR}/curl-tool-call-loop.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash embeddings (${embed_alias})"           "examples/curl-embedding.sh"          run_example "${embed_alias}" bash   "${EXAMPLES_DIR}/curl-embedding.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Bash batch embeddings (${embed_alias})"     "examples/curl-embedding-batch.sh"    run_example "${embed_alias}" bash   "${EXAMPLES_DIR}/curl-embedding-batch.sh"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
 
-  if ! run_and_expect_success "Python hello (chat)"           "examples/python_hello_tulip.py"      run_example chat  "${chat_alias}"  python "${EXAMPLES_DIR}/python_hello_tulip.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python responses basic"        "examples/python_responses_basic.py"  run_example chat  "${chat_alias}"  python "${EXAMPLES_DIR}/python_responses_basic.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python responses async"        "examples/python_responses_async.py"  run_example chat  "${chat_alias}"  python "${EXAMPLES_DIR}/python_responses_async.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python responses stream"       "examples/python_responses_stream.py" run_example chat  "${chat_alias}"  python "${EXAMPLES_DIR}/python_responses_stream.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python chat completion (code)" "examples/python_chat_completions.py" run_example code  "${code_alias}"  python "${EXAMPLES_DIR}/python_chat_completions.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python tool-call emission"     "examples/python_tool_call_emission.py" run_example code "${code_alias}"  python "${EXAMPLES_DIR}/python_tool_call_emission.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python tool-call loop"         "examples/python_tool_call_loop.py"   run_example code  "${code_alias}"  python "${EXAMPLES_DIR}/python_tool_call_loop.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python embeddings"             "examples/python_embedding.py"        run_example embed "${embed_alias}" python "${EXAMPLES_DIR}/python_embedding.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
-  if ! run_and_expect_success "Python batch embeddings"             "examples/python_embedding_batch.py"        run_example embed "${embed_alias}" python "${EXAMPLES_DIR}/python_embedding_batch.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python hello (chat, fixed)"                 "examples/python_hello_tulip.py"        run_example "chat"  python "${EXAMPLES_DIR}/python_hello_tulip.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python responses basic (${chat_alias})"     "examples/python_responses_basic.py"    run_example "${chat_alias}"  python "${EXAMPLES_DIR}/python_responses_basic.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python responses async (${chat_alias})"     "examples/python_responses_async.py"    run_example "${chat_alias}"  python "${EXAMPLES_DIR}/python_responses_async.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python responses stream (${chat_alias})"    "examples/python_responses_stream.py"   run_example "${chat_alias}"  python "${EXAMPLES_DIR}/python_responses_stream.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python chat completion (${code_alias})"     "examples/python_chat_completions.py"   run_example "${code_alias}"  python "${EXAMPLES_DIR}/python_chat_completions.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python tool-call emission (${code_alias})"  "examples/python_tool_call_emission.py" run_example "${code_alias}"  python "${EXAMPLES_DIR}/python_tool_call_emission.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python tool-call loop (${code_alias})"      "examples/python_tool_call_loop.py"     run_example "${code_alias}"  python "${EXAMPLES_DIR}/python_tool_call_loop.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python embeddings (${embed_alias})"         "examples/python_embedding.py"          run_example "${embed_alias}" python "${EXAMPLES_DIR}/python_embedding.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
+  if ! run_and_expect_success "Python batch embeddings (${embed_alias})"   "examples/python_embedding_batch.py"    run_example "${embed_alias}" python "${EXAMPLES_DIR}/python_embedding_batch.py"; then ((FAILED_RUN+=1)); ((FAILED_TOTAL+=1)); fi
 
-  if ! run_and_expect_success "Logprobs suite (chat/code)" "tests/smoke-logprobs.sh" \
+  if ! run_and_expect_success "Logprobs suite (${chat_alias}, ${code_alias})" "tests/smoke-logprobs.sh" \
     bash "${SCRIPT_DIR}/smoke-logprobs.sh"; then
+    ((FAILED_RUN+=1))
+    ((FAILED_TOTAL+=1))
+  fi
+
+  if ! run_and_expect_success "Demos suite (chat/embed, fixed)" "tests/smoke-demos.sh" \
+    bash "${SCRIPT_DIR}/smoke-demos.sh"; then
     ((FAILED_RUN+=1))
     ((FAILED_TOTAL+=1))
   fi
