@@ -6,15 +6,12 @@ from common import (
 )
 from openai import OpenAI
 
-EMBED_CAPABILITY = "embed"
 EMBED_MODEL_ALIAS = "embed"
 
 _base_url = TUDELFT_TULIP_BASE_URL.rstrip("/")
 if _base_url.endswith("/v1"):
     _base_url = _base_url[: -len("/v1")]
-if _base_url.endswith(("/chat", "/code", "/embed")):
-    _base_url = _base_url.rsplit("/", 1)[0]
-EMBED_BASE_URL = f"{_base_url}/{EMBED_CAPABILITY}/v1"
+EMBED_BASE_URL = f"{_base_url}/v1"
 
 client = OpenAI(base_url=EMBED_BASE_URL, api_key=TUDELFT_TULIP_API_KEY)
 
